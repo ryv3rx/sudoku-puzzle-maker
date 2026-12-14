@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>数独题目制作器 · Sudoku Puzzle Maker</title>
+  <style>
+    /* ==========================================================================
+       Apple 极简视觉变量与全局基础设置
+       ========================================================================== */
+    :root {
+      --bg-page: #F5F5F7;
+      --bg-card: #FFFFFF;
+      --bg-secondary: #E5E5EA;
+      --bg-secondary-hover: #D1D1D6;
+      --bg-cell-selected: #E1F0FF;
+      --bg-cell-peer: #F5F7FA;
+      --bg-cell-same: #D6E9FF;
+      --bg-cell-conflict: #FFE5E5;
+
+      --text-primary: #1D1D1F;
+      --text-secondary: #8E8E93;
+      --text-solution: #007AFF;
+
+      --apple-blue: #007AFF;
+      --apple-blue-hover: #0066D6;
+      --apple-red: #FF3B30;
+      --apple-green: #34C759;
+      --apple-orange: #FF9500;
+
+      --border-grid-thin: #D2D2D7;
+      --border-grid-thick: #1D1D1F;
+
+      --radius-card: 20px;
+      --radius-btn: 12px;
+      --radius-pill: 999px;
+
+      --shadow-card: 0 12px 36px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      --transition-fast: all 0.16s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ==========================================================================
+       主容器卡片
+       ========================================================================== */
+    .app-container {
+      width: 100%;
+      max-width: 520px;
+      padding: 20px 16px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-card);
+      padding: 28px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* 顶部标题区 */
+    .header {
+      text-align: center;
+      width: 100%;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .header p {
+      margin: 5px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================================================
+       状态提示胶囊条 (Status Pill)
+       ========================================================================== */
+    .status-bar {
+      width: 100%;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      background-color: #F2F2F7;
+      color: var(--text-secondary);
+      transition: var(--transition-fast);
+      text-align: center;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    /* 不同语义状态 */
+    .status-pill.is-success {
+      background-color: rgba(52, 199, 89, 0.12);
+      color: #248A3D;
+    }
+    .status-pill.is-success .status-dot {
+      background-color: var(--apple-green);
+    }
+
+    .status-pill.is-error {
+      background-color: rgba(255, 59, 48, 0.12);
+      color: #D70015;
+    }
+    .status-pill.is-error .status-dot {
+      background-color: var(--apple-red);
+    }
+
+    .status-pill.is-warning {
+      background-color: rgba(255, 149, 0, 0.14);
+      color: #B25000;
+    }
+    .status-pill.is-warning .status-dot {
+      background-color: var(--apple-orange);
+    }
+
+    .status-pill.is-info {
+      background-color: rgba(0, 122, 255, 0.12);
+      color: var(--apple-blue);
+    }
+    .status-pill.is-info .status-dot {
+      background-color: var(--apple-blue);
+    }
+
+    /* ==========================================================================
+       9x9 数独棋盘
+       ========================================================================== */
+    .board-wrapper {
+      width: 100%;
+      max-width: 414px;
+      aspect-ratio: 1 / 1;
+      padding: 2px;
+      background-color: var(--border-grid-thick);
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      overflow: hidden;
+    }
+
+    .sudoku-board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      background-color: var(--bg-card);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(18px, 5vw, 24px);
+      font-weight: 600;
+      color: var(--text-primary);
+      background-color: var(--bg-card);
+      border-right: 1px solid var(--border-grid-thin);
+      border-bottom: 1px solid var(--border-grid-thin);
+      cursor: pointer;
+      transition: background-color 0.1s ease, color 0.1s ease;
+    }
+
+    /* 去除最右侧与最底侧多余细线 */
+    .cell:nth-child(9n) {
+      border-right: none;
+    }
+    .cell:nth-child(n+73) {
+      border-bottom: none;
+    }
+
+    /* 3x3 宫粗分隔线 */
+    .cell.box-right {
+      border-right: 2px solid var(--border-grid-thick);
+    }
+    .cell.box-bottom {
+      border-bottom: 2px solid var(--border-grid-thick);
+    }
+
+    /* 关联行列宫浅高亮 */
+    .cell.is-peer {
+      background-color: var(--bg-cell-peer);
+    }
+
+    /* 相同数字提示高亮 */
+    .cell.is-same-num {
+      background-color: var(--bg-cell-same);
+    }
+
+    /* 当前选中格子 */
+    .cell.is-selected {
+      background-color: var(--bg-cell-selected) !important;
+      box-shadow: inset 0 0 0 2px var(--apple-blue);
+      z-index: 2;
+    }
+
+    /* 冲突高亮 (Apple Red) */
+    .cell.is-conflict {
+      background-color: var(--bg-cell-conflict) !important;
+      color: var(--apple-red) !important;
+    }
+    .cell.is-selected.is-conflict {
+      box-shadow: inset 0 0 0 2px var(--apple-red);
+    }
+
+    /* 求解后自动填充的只读答案样式 */
+    .cell.is-solution {
+      color: var(--text-solution);
+      font-weight: 500;
+    }
+
+    /* ==========================================================================
+       数字输入键盘 (支持触屏与鼠标点击输入)
+       ========================================================================== */
+    .numpad {
+      width: 100%;
+      max-width: 414px;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+    }
+
+    .num-btn {
+      aspect-ratio: 1 / 1.18;
+      border: none;
+      border-radius: 10px;
+      background-color: #F2F2F7;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-fast);
+      padding: 0;
+    }
+
+    .num-btn:hover {
+      background-color: #E5E5EA;
+    }
+
+    .num-btn:active {
+      transform: scale(0.93);
+      background-color: var(--apple-blue);
+      color: #FFFFFF;
+    }
+
+    .num-btn.btn-erase {
+      font-size: 14px;
+      color: var(--apple-red);
+      background-color: rgba(255, 59, 48, 0.08);
+    }
+
+    .num-btn.btn-erase:hover {
+      background-color: rgba(255, 59, 48, 0.15);
+    }
+
+    .num-btn.btn-erase:active {
+      background-color: var(--apple-red);
+      color: #FFFFFF;
+    }
+
+    /* ==========================================================================
+       操作按钮区
+       ========================================================================== */
+    .actions {
+      width: 100%;
+      max-width: 414px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: var(--radius-btn);
+      background-color: var(--apple-blue);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--apple-blue-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .secondary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      height: 40px;
+      border: none;
+      border-radius: 10px;
+      background-color: #F2F2F7;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 10px;
+    }
+
+    .btn-secondary:hover {
+      background-color: #E5E5EA;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary.btn-solution-copy {
+      background-color: rgba(0, 122, 255, 0.1);
+      color: var(--apple-blue);
+      font-weight: 600;
+      grid-column: span 2;
+    }
+
+    .btn-secondary.btn-solution-copy:hover {
+      background-color: rgba(0, 122, 255, 0.16);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 键盘快捷键提示 */
+    .shortcut-hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-top: -4px;
+    }
+
+    /* ==========================================================================
+       响应式适配 (手机端优化)
+       ========================================================================== */
+    @media (max-width: 480px) {
+      body {
+        justify-content: flex-start;
+      }
+
+      .app-container {
+        padding: 12px 10px 24px;
+      }
+
+      .card {
+        padding: 20px 14px 20px;
+        border-radius: 18px;
+        gap: 16px;
+      }
+
+      .header h1 {
+        font-size: 20px;
+      }
+
+      .numpad {
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+      }
+
+      .num-btn {
+        aspect-ratio: auto;
+        height: 44px;
+        font-size: 18px;
+      }
+
+      .shortcut-hint {
+        display: none;
+      }
+    }
+
+    /* ==========================================================================
+       打印专用样式 (@media print)
+       隐藏所有按钮与无关 UI，仅保留纯净的 9x9 数独棋盘（含已展示的答案）
+       ========================================================================== */
+    @media print {
+      @page {
+        margin: 15mm;
+      }
+
+      html, body {
+        background: #FFFFFF !important;
+        min-height: auto;
+        display: block;
+      }
+
+      .app-container {
+        max-width: 100%;
+        padding: 0;
+        margin: 0 auto;
+      }
+
+      .card {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+      }
+
+      .header,
+      .status-bar,
+      .numpad,
+      .actions,
+      .shortcut-hint {
+        display: none !important;
+      }
+
+      .board-wrapper {
+        width: 460px;
+        max-width: 90vw;
+        margin: 40px auto 0;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        background-color: #000000 !important;
+        padding: 2.5px !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .sudoku-board {
+        border-radius: 0 !important;
+      }
+
+      .cell {
+        background-color: #FFFFFF !important;
+        box-shadow: none !important;
+        border-color: #999999 !important;
+        color: #000000 !important;
+      }
+
+      .cell.box-right {
+        border-right: 2px solid #000000 !important;
+      }
+
+      .cell.box-bottom {
+        border-bottom: 2px solid #000000 !important;
+      }
+
+      .cell.is-solution {
+        color: #007AFF !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="app-container">
+    <section class="card" aria-label="数独题目制作器">
+      <!-- 标题 -->
+      <header class="header">
+        <h1>数独题目制作器</h1>
+        <p>设计题目 · 实时冲突检测 · 唯一解验证</p>
+      </header>
+
+      <!-- 状态胶囊提示条 -->
+      <div class="status-bar" role="status" aria-live="polite">
+        <div id="statusPill" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="statusText">点击格子输入数字，编辑完成后检查唯一解</span>
+        </div>
+      </div>
+
+      <!-- 9x9 数独棋盘 -->
+      <div class="board-wrapper">
+        <div id="sudokuBoard" class="sudoku-board" role="grid" aria-label="9乘9数独棋盘"></div>
+      </div>
+
+      <!-- 触屏/点击输入键盘 -->
+      <div class="numpad" aria-label="数字输入键盘">
+        <button type="button" class="num-btn" data-num="1">1</button>
+        <button type="button" class="num-btn" data-num="2">2</button>
+        <button type="button" class="num-btn" data-num="3">3</button>
+        <button type="button" class="num-btn" data-num="4">4</button>
+        <button type="button" class="num-btn" data-num="5">5</button>
+        <button type="button" class="num-btn" data-num="6">6</button>
+        <button type="button" class="num-btn" data-num="7">7</button>
+        <button type="button" class="num-btn" data-num="8">8</button>
+        <button type="button" class="num-btn" data-num="9">9</button>
+        <button type="button" class="num-btn btn-erase" data-num="0" title="清空当前格 (Backspace / Delete)">清除</button>
+      </div>
+
+      <!-- 功能操作区 -->
+      <div class="actions">
+        <button type="button" id="btnCheckUnique" class="btn-primary">
+          检查唯一解
+        </button>
+
+        <div class="secondary-grid">
+          <button type="button" id="btnLoadSample" class="btn-secondary">加载示例</button>
+          <button type="button" id="btnClearBoard" class="btn-secondary">清空棋盘</button>
+          <button type="button" id="btnCopyPuzzle" class="btn-secondary">复制题目</button>
+          <button type="button" id="btnPrint" class="btn-secondary">打印棋盘</button>
+          <button type="button" id="btnCopySolution" class="btn-secondary btn-solution-copy hidden">复制完整答案 (81位)</button>
+        </div>
+      </div>
+
+      <div class="shortcut-hint">支持方向键移动 · 数字键 1–9 填写 · Backspace / 0 清除</div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * ==========================================================================
+     * 数独题目制作器核心逻辑
+     * 纯原生 ES6+ 实现，零依赖，离线即开即用
+     * ==========================================================================
+     */
+    (() => {
+      // 经典唯一解示例题目 (81位字符串)
+      const SAMPLE_PUZZLE = '530070000600195000098000060800060003400803001700020006060000280000419005000080079';
+
+      // 应用核心状态
+      const state = {
+        puzzle: new Array(81).fill(0),   // 用户编辑的题目数字 (0 表示空格)
+        solution: null,                   // 唯一解时的完整 81 位数组，否则为 null
+        selectedIndex: 0,                 // 当前选中的格子索引 (0-80)
+        conflicts: new Set(),             // 当前存在行列宫冲突的格子索引集合
+        isSolving: false                  // 求解锁定状态，防止重复触发
+      };
+
+      // DOM 引用缓存
+      const boardEl = document.getElementById('sudokuBoard');
+      const statusPillEl = document.getElementById('statusPill');
+      const statusTextEl = document.getElementById('statusText');
+      const btnCheckUnique = document.getElementById('btnCheckUnique');
+      const btnLoadSample = document.getElementById('btnLoadSample');
+      const btnClearBoard = document.getElementById('btnClearBoard');
+      const btnCopyPuzzle = document.getElementById('btnCopyPuzzle');
+      const btnCopySolution = document.getElementById('btnCopySolution');
+      const btnPrint = document.getElementById('btnPrint');
+      const numButtons = document.querySelectorAll('.num-btn');
+
+      // 保存 81 个格子的 DOM 引用
+      const cellElements = [];
+
+      /**
+       * 初始化 9x9 棋盘 DOM
+       */
+      function initBoardDOM() {
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < 81; i++) {
+          const row = Math.floor(i / 9);
+          const col = i % 9;
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.index = i;
+          cell.setAttribute('role', 'gridcell');
+          cell.setAttribute('aria-label', `第${row + 1}行第${col + 1}列`);
+
+          // 添加 3x3 宫粗边框类名
+          if (col === 2 || col === 5) cell.classList.add('box-right');
+          if (row === 2 || row === 5) cell.classList.add('box-bottom');
+
+          cell.addEventListener('click', () => {
+            selectCell(i);
+          });
+
+          cellElements.push(cell);
+          fragment.appendChild(cell);
+        }
+        boardEl.appendChild(fragment);
+      }
+
+      /**
+       * 更新顶部胶囊状态提示
+       * @param {string} text 提示文字
+       * @param {'default'|'success'|'error'|'warning'|'info'} type 语义样式
+       */
+      function setStatus(text, type = 'default') {
+        statusTextEl.textContent = text;
+        statusPillEl.className = 'status-pill';
+        if (type !== 'default') {
+          statusPillEl.classList.add(`is-${type}`);
+        }
+      }
+
+      /**
+       * 选中指定格子并刷新视图高亮
+       */
+      function selectCell(index) {
+        if (index < 0 || index >= 81) return;
+        state.selectedIndex = index;
+        renderBoard();
+      }
+
+      /**
+       * 实时检测当前题目盘面中的所有行列宫冲突
+       * 仅检测用户已填入的题目数字 (state.puzzle)
+       */
+      function detectConflicts() {
+        const conflicts = new Set();
+        const grid = state.puzzle;
+
+        // 1. 检测每一行
+        for (let r = 0; r < 9; r++) {
+          const seen = new Map();
+          for (let c = 0; c < 9; c++) {
+            const idx = r * 9 + c;
+            const val = grid[idx];
+            if (val === 0) continue;
+            if (seen.has(val)) {
+              conflicts.add(idx);
+              conflicts.add(seen.get(val));
+            } else {
+              seen.set(val, idx);
+            }
+          }
+        }
+
+        // 2. 检测每一列
+        for (let c = 0; c < 9; c++) {
+          const seen = new Map();
+          for (let r = 0; r < 9; r++) {
+            const idx = r * 9 + c;
+            const val = grid[idx];
+            if (val === 0) continue;
+            if (seen.has(val)) {
+              conflicts.add(idx);
+              conflicts.add(seen.get(val));
+            } else {
+              seen.set(val, idx);
+            }
+          }
+        }
+
+        // 3. 检测每一个 3x3 宫
+        for (let box = 0; box < 9; box++) {
+          const seen = new Map();
+          const startRow = Math.floor(box / 3) * 3;
+          const startCol = (box % 3) * 3;
+          for (let dr = 0; dr < 3; dr++) {
+            for (let dc = 0; dc < 3; dc++) {
+              const idx = (startRow + dr) * 9 + (startCol + dc);
+              const val = grid[idx];
+              if (val === 0) continue;
+              if (seen.has(val)) {
+                conflicts.add(idx);
+                conflicts.add(seen.get(val));
+              } else {
+                seen.set(val, idx);
+              }
+            }
+          }
+        }
+
+        state.conflicts = conflicts;
+      }
+
+      /**
+       * 重新编辑题目时，退出答案预览模式
+       */
+      function clearSolutionPreview() {
+        if (state.solution !== null) {
+          state.solution = null;
+          btnCopySolution.classList.add('hidden');
+        }
+      }
+
+      /**
+       * 向当前选中格写入数字 (0 表示清除)
+       */
+      function inputNumber(num) {
+        if (state.isSolving) return;
+        const idx = state.selectedIndex;
+
+        // 只要用户对棋盘进行编辑，自动隐藏之前的求解答案，回到编辑状态
+        clearSolutionPreview();
+
+        state.puzzle[idx] = num;
+        detectConflicts();
+        renderBoard();
+
+        if (state.conflicts.size > 0) {
+          setStatus('检测到重复数字冲突，请修改标红格子', 'error');
+        } else {
+          const filledCount = state.puzzle.filter(v => v !== 0).length;
+          setStatus(`编辑中 · 已填 ${filledCount} 个数字`, 'default');
+        }
+      }
+
+      /**
+       * 渲染整个棋盘的视觉状态与数字
+       */
+      function renderBoard() {
+        const selIdx = state.selectedIndex;
+        const selRow = Math.floor(selIdx / 9);
+        const selCol = selIdx % 9;
+        const selBox = Math.floor(selRow / 3) * 3 + Math.floor(selCol / 3);
+
+        // 获取当前选中格显示的有效数字，用于高亮相同数字
+        const selectedVal = state.puzzle[selIdx] || (state.solution ? state.solution[selIdx] : 0);
+
+        for (let i = 0; i < 81; i++) {
+          const cell = cellElements[i];
+          const r = Math.floor(i / 9);
+          const c = i % 9;
+          const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+
+          const puzzleVal = state.puzzle[i];
+          const solVal = state.solution ? state.solution[i] : 0;
+          const displayVal = puzzleVal !== 0 ? puzzleVal : solVal;
+
+          // 更新文字内容
+          cell.textContent = displayVal === 0 ? '' : String(displayVal);
+
+          // 重置动态状态类
+          cell.classList.remove('is-selected', 'is-peer', 'is-same-num', 'is-conflict', 'is-solution');
+
+          // 1. 选中状态
+          if (i === selIdx) {
+            cell.classList.add('is-selected');
+          } else if (r === selRow || c === selCol || b === selBox) {
+            // 2. 同行、同列、同宫辅助高亮
+            cell.classList.add('is-peer');
+          }
+
+          // 3. 相同数字高亮
+          if (selectedVal !== 0 && displayVal === selectedVal && i !== selIdx) {
+            cell.classList.add('is-same-num');
+          }
+
+          // 4. 冲突高亮
+          if (state.conflicts.has(i)) {
+            cell.classList.add('is-conflict');
+          }
+
+          // 5. 只读答案高亮样式
+          if (puzzleVal === 0 && solVal !== 0) {
+            cell.classList.add('is-solution');
+          }
+        }
+      }
+
+      /**
+       * ========================================================================
+       * 核心算法：基于位掩码 (Bitmask) + 最少候选数优先 (MRV) 的回溯求解器
+       * 统计解的数量，最多找到 2 个解即立刻终止，保证毫秒级响应
+       * ========================================================================
+       */
+      function countSolutionsWithMRV(puzzleArray) {
+        const rows = new Uint16Array(9);
+        const cols = new Uint16Array(9);
+        const boxes = new Uint16Array(9);
+        const board = new Uint8Array(puzzleArray);
+        const emptyCells = [];
+
+        // 初始化位掩码（第 d 位为 1 表示数字 d 已被占用）
+        for (let i = 0; i < 81; i++) {
+          const val = board[i];
+          if (val === 0) {
+            emptyCells.push(i);
+          } else {
+            const r = Math.floor(i / 9);
+            const c = i % 9;
+            const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+            const bit = 1 << val;
+            // 二次防御：若存在冲突直接返回 -1
+            if ((rows[r] & bit) || (cols[c] & bit) || (boxes[b] & bit)) {
+              return { count: -1, solution: null };
+            }
+            rows[r] |= bit;
+            cols[c] |= bit;
+            boxes[b] |= bit;
+          }
+        }
+
+        let solutionCount = 0;
+        let firstSolution = null;
+        const ALL_MASK = 0x3FE; // 二进制 11_1111_1110 (数字 1~9)
+
+        // 计算一个 9-bit 掩码中 1 的个数（候选数数量）
+        function popcount(mask) {
+          let count = 0;
+          while (mask) {
+            mask &= mask - 1;
+            count++;
+          }
+          return count;
+        }
+
+        // MRV 递归回溯搜索
+        function backtrack(remainingCount) {
+          // 找到第 2 个解后立即停止所有分支搜索
+          if (solutionCount >= 2) return;
+
+          if (remainingCount === 0) {
+            solutionCount++;
+            if (solutionCount === 1) {
+              firstSolution = Array.from(board);
+            }
+            return;
+          }
+
+          // MRV 策略：从所有未填空格中找出合法候选数最少的格子
+          let bestIdx = -1;
+          let bestCandidates = 0;
+          let minOptions = 10;
+
+          for (let k = 0; k < emptyCells.length; k++) {
+            const cellIdx = emptyCells[k];
+            if (board[cellIdx] !== 0) continue;
+
+            const r = Math.floor(cellIdx / 9);
+            const c = cellIdx % 9;
+            const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+
+            const used = rows[r] | cols[c] | boxes[b];
+            const candidates = ALL_MASK & ~used;
+            const options = popcount(candidates);
+
+            // 若某个空格没有任何合法数字，直接剪枝回溯
+            if (options === 0) return;
+
+            if (options < minOptions) {
+              minOptions = options;
+              bestIdx = cellIdx;
+              bestCandidates = candidates;
+              // 仅有 1 个候选数时无需再比较，直接锁定
+              if (options === 1) break;
+            }
+          }
+
+          const r = Math.floor(bestIdx / 9);
+          const c = bestIdx % 9;
+          const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+
+          // 逐个尝试最低位的候选数字
+          let avail = bestCandidates;
+          while (avail > 0) {
+            const bit = avail & -avail; // 取出最低位的 1
+            avail ^= bit;
+
+            // 计算 bit 对应的数字 (1~9)
+            const num = Math.log2(bit) | 0;
+
+            board[bestIdx] = num;
+            rows[r] |= bit;
+            cols[c] |= bit;
+            boxes[b] |= bit;
+
+            backtrack(remainingCount - 1);
+
+            // 回溯撤销状态
+            board[bestIdx] = 0;
+            rows[r] ^= bit;
+            cols[c] ^= bit;
+            boxes[b] ^= bit;
+
+            if (solutionCount >= 2) return;
+          }
+        }
+
+        backtrack(emptyCells.length);
+
+        return {
+          count: solutionCount,
+          solution: firstSolution
+        };
+      }
+
+      /**
+       * 点击“检查唯一解”按钮处理流程
+       */
+      function handleCheckUnique() {
+        if (state.isSolving) return;
+
+        // 1. 先检查是否存在盘面冲突
+        detectConflicts();
+        if (state.conflicts.size > 0) {
+          clearSolutionPreview();
+          renderBoard();
+          setStatus('当前盘面存在冲突，无法求解', 'error');
+          return;
+        }
+
+        // 短暂禁用按钮并给出反馈，防止极少数极端空盘时用户重复点击
+        state.isSolving = true;
+        btnCheckUnique.disabled = true;
+        btnCheckUnique.textContent = '正在验证...';
+
+        // 使用 setTimeout 让 UI 渲染一帧后再执行同步计算
+        setTimeout(() => {
+          try {
+            const result = countSolutionsWithMRV(state.puzzle);
+
+            if (result.count === -1) {
+              clearSolutionPreview();
+              setStatus('当前盘面存在冲突，无法求解', 'error');
+            } else if (result.count === 0) {
+              clearSolutionPreview();
+              setStatus('当前盘面无解', 'error');
+            } else if (result.count === 1) {
+              state.solution = result.solution;
+              btnCopySolution.classList.remove('hidden');
+              setStatus('唯一解 · 已在空白格中显示答案', 'success');
+            } else {
+              clearSolutionPreview();
+              setStatus('有多个解，需要继续增加数字', 'warning');
+            }
+
+            renderBoard();
+          } finally {
+            state.isSolving = false;
+            btnCheckUnique.disabled = false;
+            btnCheckUnique.textContent = '检查唯一解';
+          }
+        }, 16);
+      }
+
+      /**
+       * 加载经典唯一解示例题目
+       */
+      function handleLoadSample() {
+        if (state.isSolving) return;
+        clearSolutionPreview();
+        state.puzzle = SAMPLE_PUZZLE.split('').map(ch => parseInt(ch, 10) || 0);
+        state.selectedIndex = 0;
+        detectConflicts();
+        renderBoard();
+        setStatus('已载入标准示例题目，可点击“检查唯一解”验证', 'info');
+      }
+
+      /**
+       * 清空整个棋盘
+       */
+      function handleClearBoard() {
+        if (state.isSolving) return;
+        clearSolutionPreview();
+        state.puzzle.fill(0);
+        state.conflicts.clear();
+        state.selectedIndex = 0;
+        renderBoard();
+        setStatus('棋盘已清空', 'default');
+      }
+
+      /**
+       * 复制 81 位字符串到剪贴板（兼容现代 Clipboard API 与离线本地文件降级方案）
+       */
+      async function copy81String(str, successMsg) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(str);
+          } else {
+            const textarea = document.createElement('textarea');
+            textarea.value = str;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+          }
+          setStatus(successMsg, 'success');
+        } catch (err) {
+          setStatus('复制失败，请手动检查浏览器权限', 'error');
+        }
+      }
+
+      /**
+       * 导出并复制当前题目 (81位，空格为0)
+       */
+      function handleCopyPuzzle() {
+        const puzzleStr = state.puzzle.join('');
+        copy81String(puzzleStr, '已复制题目（81位字符串）到剪贴板');
+      }
+
+      /**
+       * 导出并复制完整答案 (81位)
+       */
+      function handleCopySolution() {
+        if (!state.solution) return;
+        const solutionStr = state.solution.join('');
+        copy81String(solutionStr, '已复制完整答案（81位字符串）到剪贴板');
+      }
+
+      /**
+       * 键盘交互支持：1-9 输入，Backspace/Delete/0 清除，方向键移动
+       */
+      function handleKeyDown(e) {
+        if (state.isSolving) return;
+        // 避免干扰浏览器组合快捷键（如 Cmd+C / Ctrl+R / Cmd+P）
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+        const key = e.key;
+        const row = Math.floor(state.selectedIndex / 9);
+        const col = state.selectedIndex % 9;
+
+        if (key >= '1' && key <= '9') {
+          e.preventDefault();
+          inputNumber(parseInt(key, 10));
+        } else if (key === 'Backspace' || key === 'Delete' || key === '0') {
+          e.preventDefault();
+          inputNumber(0);
+        } else if (key === 'ArrowUp') {
+          e.preventDefault();
+          selectCell(((row + 8) % 9) * 9 + col);
+        } else if (key === 'ArrowDown') {
+          e.preventDefault();
+          selectCell(((row + 1) % 9) * 9 + col);
+        } else if (key === 'ArrowLeft') {
+          e.preventDefault();
+          selectCell(row * 9 + ((col + 8) % 9));
+        } else if (key === 'ArrowRight') {
+          e.preventDefault();
+          selectCell(row * 9 + ((col + 1) % 9));
+        }
+      }
+
+      /**
+       * 绑定所有事件监听器
+       */
+      function bindEvents() {
+        document.addEventListener('keydown', handleKeyDown);
+
+        numButtons.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const num = parseInt(btn.dataset.num, 10);
+            inputNumber(num);
+          });
+        });
+
+        btnCheckUnique.addEventListener('click', handleCheckUnique);
+        btnLoadSample.addEventListener('click', handleLoadSample);
+        btnClearBoard.addEventListener('click', handleClearBoard);
+        btnCopyPuzzle.addEventListener('click', handleCopyPuzzle);
+        btnCopySolution.addEventListener('click', handleCopySolution);
+        btnPrint.addEventListener('click', () => window.print());
+      }
+
+      // 启动初始化
+      initBoardDOM();
+      bindEvents();
+      renderBoard();
+    })();
+  </script>
+</body>
+</html>
